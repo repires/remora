@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"slices"
 	"testing"
 
 	"github.com/tuna-os/remora/internal/manifest"
@@ -189,5 +190,38 @@ func TestCmdRebasePreviousWithoutHistory(t *testing.T) {
 	err := cmdRebase(t.TempDir(), []string{"--previous"}, false)
 	if err == nil || !strings.Contains(err.Error(), "no previous base pin") {
 		t.Fatalf("cmdRebase(--previous) error = %v, want missing-history error", err)
+	}
+}
+func TestInstallRejectsOptionsAndLeavesManifestUnchanged(t *testing.T) {
+	dir := t.TempDir()
+	// Write a manifest directly, avoiding cmdInit/cmdModify which shell out to bootc.
+	m0 := &manifest.Manifest{Packages: []string{"vim"}}
+	if err := m0.Save(dir); err != nil {
+		t.Fatalf("save manifest: %v", err)
+	}
+
+	// Snapshot the manifest state.
+	m, err := manifest.Load(dir)
+	if err != nil {
+		t.Fatalf("manifest load: %v", err)
+	}
+	originalPkgs := slices.Clone(m.Packages)
+
+	// Try to add package-manager options — should be rejected.
+	err = cmdModify(dir, []string{"-y", "--nogpgcheck", "--repofrompath=x,https://example.invalid/repo"}, nil, true)
+	if err == nil {
+		t.Fatal("expected error for option -y, got nil")
+	}
+	if !strings.Contains(err.Error(), "-y") {
+		t.Fatalf("error should contain -y, got %q", err.Error())
+	}
+
+	// Verify manifest is unchanged.
+	m2, err := manifest.Load(dir)
+	if err != nil {
+		t.Fatalf("manifest load: %v", err)
+	}
+	if !slices.Equal(originalPkgs, m2.Packages) {
+		t.Fatalf("manifest should be unchanged, original=%v, after=%v", originalPkgs, m2.Packages)
 	}
 }

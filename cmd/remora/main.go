@@ -208,6 +208,14 @@ func cmdModify(dir string, add, remove []string, noBuild bool) error {
 	if len(add) == 0 && len(remove) == 0 {
 		return fmt.Errorf("no packages given")
 	}
+	// Reject package-manager options prefixed with `-` so they are not recorded
+	// as packages (tuna-os/remora#184). They never reach AddPackages or Save,
+	// so remora.yaml is left unchanged.
+	for _, p := range add {
+		if strings.HasPrefix(p, "-") {
+			return fmt.Errorf("%q is an option, not a package: remora install takes package names only and passes no options to the package manager", p)
+		}
+	}
 	if added := m.AddPackages(add); len(added) > 0 {
 		fmt.Println("added:", strings.Join(added, " "))
 	}
