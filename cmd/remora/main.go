@@ -4,7 +4,7 @@
 // Containerfile from it, and maintains a podman quadlet + timer that rebuild
 // the layered image on top of the newest base and rebase to it — the
 // container-native answer to "rpm-ostree install" on any dnf, zypper,
-// pacman, or apt based bootc image.
+// pacman, apt, portage, or apk based bootc image.
 package main
 
 import (
@@ -47,8 +47,8 @@ Flags:
   --dir DIR            State directory (default /etc/remora)
   --no-build           With install/remove/upgrade/rebase: update state only
   --remove             With shims: uninstall the shims
-  --apply              With apply/build: reboot immediately after switching
-  --soft-reboot MODE   With apply/build: soft reboot, MODE is auto or required
+  --apply              With apply: reboot immediately after switching
+  --soft-reboot MODE   With apply: soft reboot, MODE is auto or required
 
 The base image remora builds FROM is pinned to a digest in /etc/remora/base,
 so rebuilds are reproducible; 'remora upgrade' is what moves the pin.

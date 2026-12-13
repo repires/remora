@@ -40,6 +40,17 @@ func TestRunHelpVariantsSucceed(t *testing.T) {
 	}
 }
 
+func TestUsageScopesRebootFlagsToApplyOnly(t *testing.T) {
+	if strings.Contains(usage, "apply/build") {
+		t.Fatalf("usage contains 'apply/build', --apply/--soft-reboot are scoped to apply only")
+	}
+	for _, want := range []string{"--apply", "--soft-reboot MODE", "With apply:"} {
+		if !strings.Contains(usage, want) {
+			t.Fatalf("usage missing %q", want)
+		}
+	}
+}
+
 func TestRunDirFlagRequiresValue(t *testing.T) {
 	err := run([]string{"--dir"})
 	if err == nil {
