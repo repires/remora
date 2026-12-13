@@ -303,6 +303,70 @@ func TestReconcileUpdatesRuntimeUnitsFromManifest(t *testing.T) {
 	}
 }
 
+func TestReconcileLeavesUnitsOfAnotherStateDirAlone(t *testing.T) {
+	dir1 := t.TempDir()
+	dir2 := t.TempDir()
+	root := t.TempDir()
+	if err := manifest.SaveBase(dir1, "quay.io/fedora/fedora-bootc@sha256:abc"); err != nil {
+		t.Fatal(err)
+	}
+	if err := manifest.SaveBase(dir2, "quay.io/fedora/fedora-bootc@sha256:abc"); err != nil {
+		t.Fatal(err)
+	}
+	m := &manifest.Manifest{
+		PackageManager: "dnf",
+		Image:          "localhost/remora:first",
+		Schedule:       "daily",
+	}
+	reloads := 0
+	installUnits := true
+	reconcile := func() {
+		t.Helper()
+		if err := Reconcile(dir1, m, false, installUnits, root, "/usr/bin/remora", func() error {
+			reloads++
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		installUnits = false
+	}
+	reconcile()
+	if reloads != 1 {
+		t.Fatalf("initial reconciliation reloaded systemd %d times, want 1", reloads)
+	}
+	quadletContent, err := os.ReadFile(filepath.Join(root, factory.QuadletPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	timerContent, err := os.ReadFile(filepath.Join(root, factory.TimerPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Reconcile(dir2, m, false, false, root, "/usr/bin/remora", func() error {
+		reloads++
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if reloads != 1 {
+		t.Fatalf("reconciliation with different dir reloaded systemd total %d times, want 1 (no additional reload)", reloads)
+	}
+	quadletContent2, err := os.ReadFile(filepath.Join(root, factory.QuadletPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	timerContent2, err := os.ReadFile(filepath.Join(root, factory.TimerPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(quadletContent) != string(quadletContent2) {
+		t.Errorf("quadlet content changed when reconciling different dir:\n got %q\nwant %q", quadletContent2, quadletContent)
+	}
+	if string(timerContent) != string(timerContent2) {
+		t.Errorf("timer content changed when reconciling different dir:\n got %q\nwant %q", timerContent2, timerContent)
+	}
+}
+
 // bootcStatus stubs `bootc status --json` with the given staged and booted
 // image digests; "" omits that deployment.
 func bootcStatus(t *testing.T, staged, booted string) {

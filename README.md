@@ -313,6 +313,10 @@ notification/reboot handling then apply the fresh build. No remora timer
 needed on those systems, and no linkage in either direction: it's one
 `Wants=`/`After=` drop-in.
 
+Running with a `--dir` other than the directory the installed units were
+created from leaves those units unchanged and prints a warning. Use
+`remora --dir <dir> init` to move the units to a new directory.
+
 ## Commands
 
 | Command | Effect |
